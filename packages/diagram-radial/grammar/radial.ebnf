@@ -1,0 +1,28 @@
+@lexer
+
+HEADER /radial-beta\b/ :keyword ;
+ANCHOR /anchor\b/ :keyword ;
+NODE /node\b/ :keyword ;
+DOMAIN /domain\b/ :keyword ;
+RING /ring\b/ :keyword ;
+AT /at\b/ :keyword ;
+ACCESS /accTitle\s*:[^\r\n]*|accDescr\s*:[^\r\n]*|accDescr\s*\{[^}]*\}/ :keyword ;
+OP /-\.->|-\.-|-->|---/ :operator ;
+ID /[A-Za-z][A-Za-z0-9_]*/ :variable ;
+STRING /"(?:[^"\\\r\n]|\\["\\])*"/ :string ;
+NUMBER /[0-9]+(?:\.[0-9]+)?/ :number ;
+OPEN /\[/ :punctuation ;
+CLOSE /\]/ :punctuation ;
+COMMA /,/ :punctuation ;
+NEWLINE /\r\n|\r|\n/ ;
+- /[ \t]+/ ;
+EOF /$/ ;
+
+@trivia
+COMMENT /%%[^\r\n]*/ :comment ;
+
+@grammar
+radial = { NEWLINE } HEADER { NEWLINE { NEWLINE } [ statement ] } EOF ;
+statement = ANCHOR ID [ STRING ] | NODE ID [ STRING ] [ RING NUMBER ] [ AT NUMBER ]
+          | DOMAIN ID [ STRING ] OPEN ID { COMMA ID } CLOSE
+          | ID OP ID [ STRING ] | ACCESS ;

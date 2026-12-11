@@ -1,0 +1,46 @@
+{
+  "name": "mermaid-diagram-radial",
+  "version": "0.1.0",
+  "description": "Radial relationship diagrams for Mermaid v13",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./language": {
+      "types": "./dist/language.d.ts",
+      "default": "./dist/language.js"
+    }
+  },
+  "files": [
+    "dist",
+    "grammar",
+    "README.md",
+    "LICENSE",
+    "bin",
+    "fixtures"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@mermaid-js/core": "workspace:*",
+    "@mermaid-js/shared": "workspace:*",
+    "mermaid": "workspace:*"
+  },
+  "devDependencies": {
+    "mermaid": "workspace:*",
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "radial-docs": "./bin/radial-docs.mjs"
+  }
+}

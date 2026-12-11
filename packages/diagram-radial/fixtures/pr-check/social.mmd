@@ -1,0 +1,13 @@
+radial-beta
+  accTitle: Social support network
+  accDescr: Sam and Lee share the Neighbors domain. Alex calls Sam. Jo connects to Sam across the boundary. Lee has no edges.
+  anchor hub "Alex"
+  node a "Sam" ring 1 at 180
+  node b "Lee" ring 2 at 180
+  node c "Jo" ring 1 at 90
+  node d "Robin" ring 2
+  domain group "Neighbors" [a, b]
+  hub --> a "calls"
+  c -.- a
+  d --- hub
+  c --- d

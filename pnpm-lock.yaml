@@ -733,6 +733,22 @@ importers:
         specifier: workspace:^
         version: link:../shared
 
+  packages/diagram-radial:
+    dependencies:
+      '@mermaid-js/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mermaid-js/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      mermaid:
+        specifier: workspace:*
+        version: link:../mermaid
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
   packages/diagram-railroad:
     devDependencies:
       '@mermaid-js/core':

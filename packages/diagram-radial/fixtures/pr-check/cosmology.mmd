@@ -1,0 +1,12 @@
+radial-beta
+  accTitle: Cosmological relationships
+  accDescr: Moon and Tide share the Tidal forces domain. Origin influences Moon. Sun connects to Moon across the boundary. Tide has no edges.
+  anchor hub "Origin"
+  node a "Moon" ring 1 at 90
+  node b "Tide" ring 2 at 90
+  node c "Sun" ring 1 at 0
+  node d "Stars" ring 2
+  domain group "Tidal forces" [a, b]
+  hub --> a "influences"
+  c -.- a
+  d --- hub

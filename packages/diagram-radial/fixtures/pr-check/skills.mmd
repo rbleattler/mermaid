@@ -1,0 +1,14 @@
+radial-beta
+  accTitle: Specialization network
+  accDescr: Glass and Kiln share the Glasswork domain. Craft uses Glass. Metal connects to Glass across the boundary. Kiln has no edges.
+  anchor hub "Craft"
+  node a "Glass" ring 1 at 270
+  node b "Kiln" ring 2 at 270
+  node c "Metal" ring 1 at 180
+  node d "Design" ring 2 at 180
+  domain group "Glasswork" [a, b]
+  hub --> a "uses"
+  c -.- a
+  domain studio "Design studio" [c, d]
+  d --- c
+  c --- hub
