@@ -4,6 +4,8 @@ An external SVG diagram plugin for Mermaid 13.0.0-beta.6. The exported diagram o
 
 ## Use in Concordance
 
+This preview ships as an installable tarball. The workspace marks it private to keep it out of Mermaid’s first-party release pipeline while the proposal is under review.
+
 Use Node 22.12 or later. Copy the packaged tarball into your documentation project's vendor directory. Install it alongside the matching host and commit the lockfile.
 
 ```sh
@@ -61,4 +63,4 @@ const { svg, warnings } = await host.render('social-map', source, {
 
 ## Build from the checkout
 
-Use the repository’s pinned pnpm version. From the root run `pnpm install --frozen-lockfile` and build the workspace dependencies. In this package run `pnpm test` and `pnpm pack`. Packing rewrites workspace peers to the exact versions in the checkout. The tests read the three shared definitions in the bundled `fixtures/pr-check` directory. Rendering is DOM-free. The `./language` export provides editor parsing, symbols, syntax categories and basic keyword completion. First-party registry integration and editor-specific highlighting goldens can follow upstream review.
+Use the repository’s pinned pnpm version. From the root run `pnpm install --frozen-lockfile` and build the workspace dependencies. In this package run `pnpm test` and `pnpm pack`. Packing rewrites workspace peers to the exact versions in the checkout. The tests read the three shared definitions in the checkout’s `fixtures/pr-check` directory. Rendering is DOM-free. The `./language` export provides editor parsing, symbols, syntax categories and basic keyword completion. First-party registry integration and editor-specific highlighting goldens can follow upstream review.
