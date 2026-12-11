@@ -93,7 +93,7 @@ class Parser {
     const ring = center ? 0 : Number(ringText || '1'),
       angle = angleText ? Number(angleText) : undefined;
     if (center && (this.anchor || ringText || angleText))
-      this.error('Exactly one unpositioned anchor is allowed.', this.range);
+      this.error('Declare one anchor without a ring or angle.', this.range);
     if (!center && (!Number.isSafeInteger(ring) || ring < 1 || ring > 1000))
       this.error('Ring must be an integer from 1 to 1000.', this.range);
     if (angle !== undefined) {
@@ -203,7 +203,7 @@ class Parser {
     this.error('Expected a node, anchor, domain, relationship or accessibility statement.');
   }
   private validate() {
-    // Very close pins can require unrepresentable geometry even when they are distinct floats.
+    // Near-coincident pins can exceed the precision of SVG coordinates.
     const byRing = new Map<number, { angle: number; ast: string }[]>();
     for (const n of this.model.nodes)
       if (n.angle !== undefined) {
