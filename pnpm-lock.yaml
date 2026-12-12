@@ -1701,6 +1701,18 @@ importers:
         specifier: 0.4.3
         version: 0.4.3
 
+  tools/radial-docs:
+    dependencies:
+      '@mermaid-js/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      mermaid:
+        specifier: workspace:*
+        version: link:../../packages/mermaid
+      mermaid-diagram-radial:
+        specifier: workspace:*
+        version: link:../../packages/diagram-radial
+
   tools/release:
     devDependencies:
       esbuild:

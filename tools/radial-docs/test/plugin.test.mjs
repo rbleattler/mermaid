@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMermaid } from 'mermaid/slim';
 import { assertInert } from '@mermaid-js/core/svg';
-import radial from '../dist/index.js';
-import { language } from '../dist/language.js';
+import radial from 'mermaid-diagram-radial';
+import { language } from 'mermaid-diagram-radial/language';
 
 async function host(config = {}) {
   const m = createMermaid();
@@ -18,7 +18,10 @@ for (const example of ['cosmology', 'social', 'skills']) {
     example + ' renders deterministically and accessibly on a fresh registered host',
     async () => {
       const source = await readFile(
-        new URL('../fixtures/pr-check/' + example + '.mmd', import.meta.url),
+        new URL(
+          '../fixtures/pr-check/' + example + '.mmd',
+          import.meta.resolve('mermaid-diagram-radial')
+        ),
         'utf8'
       );
       const m = await host();
@@ -143,7 +146,10 @@ test('the layout respects a host routing work budget', async () => {
 test('social network matches its reference SVG geometry and accessible output', async () => {
   const m = await host();
   const [source, expected] = await Promise.all([
-    readFile(new URL('../fixtures/pr-check/social.mmd', import.meta.url), 'utf8'),
+    readFile(
+      new URL('../fixtures/pr-check/social.mmd', import.meta.resolve('mermaid-diagram-radial')),
+      'utf8'
+    ),
     readFile(new URL('./social.svg', import.meta.url), 'utf8'),
   ]);
   const result = await m.render('radial-social', source, { deterministic: true });

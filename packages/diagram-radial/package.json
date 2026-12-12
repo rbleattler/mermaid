@@ -19,12 +19,11 @@
     "dist",
     "grammar",
     "README.md",
-    "LICENSE",
-    "bin"
+    "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "build": "tsc -p tsconfig.json && node --input-type=module -e \"import {copyFileSync} from 'node:fs'; copyFileSync('../../tools/radial-docs/radial-docs.mjs', 'dist/radial-docs.mjs')\"",
+    "test": "npm run build && node --test ../../tools/radial-docs/test/plugin.test.mjs",
     "prepack": "npm run build"
   },
   "peerDependencies": {
@@ -40,7 +39,7 @@
     "node": ">=22.12"
   },
   "bin": {
-    "radial-docs": "./bin/radial-docs.mjs"
+    "radial-docs": "./dist/radial-docs.mjs"
   },
   "private": true
 }

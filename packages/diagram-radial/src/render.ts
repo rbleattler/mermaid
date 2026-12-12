@@ -1,8 +1,8 @@
 import type { RenderContext } from '@mermaid-js/core';
-import { checkStyle, type SvgWriter } from '@mermaid-js/core/svg';
+import { checkStyle, type Paint, type SvgWriter } from '@mermaid-js/core/svg';
 import { openSvgRoot } from '@mermaid-js/shared/svg/document';
 import type { Model } from './model.js';
-import type { Layout } from './layout.js';
+import type { Layout } from './layout-types.js';
 const dash = checkStyle(['stroke-dasharray:5 4']).shape['stroke-dasharray'];
 const dots = checkStyle(['stroke-dasharray:2 5']).shape['stroke-dasharray'];
 export function render(model: Model, l: Layout, ctx: RenderContext, w: SvgWriter): void {
@@ -57,7 +57,34 @@ export function render(model: Model, l: Layout, ctx: RenderContext, w: SvgWriter
     label(caption.text, caption.x, caption.y);
     w.close();
   }
-  for (const { edge, points } of l.routes) {
+  drawEdges(w, l.routes, line);
+  for (const { edge, caption } of l.routes)
+    if (caption) {
+      w.open('g', { 'data-ast': edge.ast });
+      label(caption.text, caption.x, caption.y);
+      w.close();
+    }
+  for (const n of l.placed) {
+    w.open('g', {
+      class: n.ring ? 'radial-node' : 'radial-node radial-anchor',
+      'data-id': n.id,
+      'data-ast': n.ast,
+    });
+    w.outline('node', 'circle', {
+      cx: n.x,
+      cy: n.y,
+      r: n.r,
+      fill: n.ring ? fill : accent,
+      stroke: border,
+      'stroke-width': 1.8,
+    });
+    label(n.label, n.x, n.y);
+    w.close();
+  }
+  w.close();
+}
+function drawEdges(w: SvgWriter, routes: Layout['routes'], line: Paint) {
+  for (const { edge, points } of routes) {
     w.open('g', { class: 'radial-edge', 'data-ast': edge.ast });
     w.leaf('polyline', {
       points: points.flatMap((p) => [p.x, p.y]),
@@ -86,28 +113,4 @@ export function render(model: Model, l: Layout, ctx: RenderContext, w: SvgWriter
     }
     w.close();
   }
-  for (const { edge, caption } of l.routes)
-    if (caption) {
-      w.open('g', { 'data-ast': edge.ast });
-      label(caption.text, caption.x, caption.y);
-      w.close();
-    }
-  for (const n of l.placed) {
-    w.open('g', {
-      class: n.ring ? 'radial-node' : 'radial-node radial-anchor',
-      'data-id': n.id,
-      'data-ast': n.ast,
-    });
-    w.outline('node', 'circle', {
-      cx: n.x,
-      cy: n.y,
-      r: n.r,
-      fill: n.ring ? fill : accent,
-      stroke: border,
-      'stroke-width': 1.8,
-    });
-    label(n.label, n.x, n.y);
-    w.close();
-  }
-  w.close();
 }

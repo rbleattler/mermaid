@@ -58,7 +58,7 @@ class Parser {
   private readonly definitions = new Set<string>();
   private readonly nodeIds = new Set<string>();
   private readonly members = new Set<string>();
-  private readonly pins = new Set<string>();
+  private readonly pins = new Map<number, Map<number, Range>>();
   private anchor = false;
   private header = false;
   private offset: number;
@@ -85,24 +85,33 @@ class Parser {
       this.definitions.add(name);
     }
   }
+  private reserveAngle(ring: number, angle: number) {
+    const pins = this.pins.get(ring) ?? new Map<number, Range>();
+    if (angle >= 360 || pins.has(angle))
+      this.error('Angle must be unique on this ring and below 360 degrees.');
+    pins.set(angle, this.range);
+    this.pins.set(ring, pins);
+  }
+  private readRing(center: boolean, ringText: string, angleText: string) {
+    if (center) {
+      if (this.anchor || ringText || angleText)
+        this.error('Declare one anchor without a ring or angle.');
+      this.anchor = true;
+      return 0;
+    }
+    const ring = Number(ringText || '1');
+    if (!Number.isSafeInteger(ring) || ring < 1 || ring > 1000)
+      this.error('Ring must be an integer from 1 to 1000.');
+    return ring;
+  }
   private node(n: RegExpExecArray) {
     const [, kind, id, text, ringText, angleText] = n,
       center = kind === 'anchor';
     this.symbol(id, n.indices![2]![0], 'node', 'def');
     this.nodeIds.add(id);
-    const ring = center ? 0 : Number(ringText || '1'),
-      angle = angleText ? Number(angleText) : undefined;
-    if (center && (this.anchor || ringText || angleText))
-      this.error('Declare one anchor without a ring or angle.', this.range);
-    if (!center && (!Number.isSafeInteger(ring) || ring < 1 || ring > 1000))
-      this.error('Ring must be an integer from 1 to 1000.', this.range);
-    if (angle !== undefined) {
-      const key = ring + '/' + angle;
-      if (angle >= 360 || this.pins.has(key))
-        this.error('Angle must be unique on this ring and below 360 degrees.', this.range);
-      this.pins.add(key);
-    }
-    this.anchor ||= center;
+    const ring = this.readRing(center, ringText, angleText);
+    const angle = angleText ? Number(angleText) : undefined;
+    if (angle !== undefined) this.reserveAngle(ring, angle);
     checkLimit(
       this.diagnostics,
       'maxNodes',
@@ -161,6 +170,22 @@ class Parser {
     this.model.domains.push({ id, ast, label: unquote(text, id), members: group });
     this.add('domain', ast);
   }
+  private blockDescription(length: number) {
+    const body = this.range.start + length,
+      end = this.source.indexOf('}', body);
+    if (end < 0) {
+      this.error('Unclosed accessible description.', this.range);
+      this.offset = this.source.length;
+      return;
+    }
+    this.model.description = this.source.slice(body, end).trim();
+    this.range.end = end + 1;
+    const newline = this.source.indexOf('\n', end + 1);
+    this.offset = newline < 0 ? this.source.length : newline + 1;
+    if (this.source.slice(end + 1, this.offset).trim())
+      this.error('Unexpected text after description.', this.range);
+    this.add('accDescr', this.ids.statement('accDescr'));
+  }
   private statement(line: string) {
     if (!this.header) {
       this.header = true;
@@ -177,20 +202,7 @@ class Parser {
     }
     const block = /^accDescr\s*\{/.exec(line);
     if (block) {
-      const body = this.range.start + block[0].length,
-        end = this.source.indexOf('}', body);
-      if (end < 0) {
-        this.error('Unclosed accessible description.', this.range);
-        this.offset = this.source.length;
-        return;
-      }
-      this.model.description = this.source.slice(body, end).trim();
-      this.range.end = end + 1;
-      const newline = this.source.indexOf('\n', end + 1);
-      this.offset = newline < 0 ? this.source.length : newline + 1;
-      if (this.source.slice(end + 1, this.offset).trim())
-        this.error('Unexpected text after description.', this.range);
-      this.add('accDescr', this.ids.statement('accDescr'));
+      this.blockDescription(block[0].length);
       return;
     }
 
@@ -202,25 +214,19 @@ class Parser {
     if (edge) return this.edge(edge);
     this.error('Expected a node, anchor, domain, relationship or accessibility statement.');
   }
-  private validate() {
+  private validatePinSpacing() {
     // Near-coincident pins can exceed the precision of SVG coordinates.
-    const byRing = new Map<number, { angle: number; ast: string }[]>();
-    for (const n of this.model.nodes)
-      if (n.angle !== undefined) {
-        const set = byRing.get(n.ring) ?? [];
-        set.push({ angle: n.angle, ast: n.ast });
-        byRing.set(n.ring, set);
+    for (const pins of this.pins.values()) {
+      const angles = [...pins.keys()].sort((a, b) => a - b);
+      for (const [i, angle] of angles.entries()) {
+        const gap = (angles[i + 1] ?? angles[0] + 360) - angle;
+        if (gap > 0 && gap < 0.001)
+          this.error('Separate angular pins by at least 0.001 degrees.', pins.get(angle));
       }
-    const ranges = new Map(this.children.map((c) => [c.id, c.range]));
-    for (const set of byRing.values())
-      if (set.length > 1) {
-        set.sort((a, b) => a.angle - b.angle);
-        for (const [i, pin] of set.entries()) {
-          const gap = (set[i + 1]?.angle ?? set[0].angle + 360) - pin.angle;
-          if (gap > 0 && gap < 0.001)
-            this.error('Separate angular pins by at least 0.001 degrees.', ranges.get(pin.ast));
-        }
-      }
+    }
+  }
+  private validate() {
+    this.validatePinSpacing();
     for (const s of this.symbols)
       if (s.role === 'ref' && !this.nodeIds.has(s.name))
         this.error('Unknown node: ' + s.name, s.range);

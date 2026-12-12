@@ -1,0 +1,13 @@
+{
+  "name": "@mermaid-js/radial-docs-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "mermaid": "workspace:*",
+    "mermaid-diagram-radial": "workspace:*",
+    "@mermaid-js/core": "workspace:*"
+  },
+  "bin": {
+    "radial-docs": "./radial-docs.mjs"
+  }
+}

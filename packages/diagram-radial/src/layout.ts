@@ -1,24 +1,8 @@
 import { LimitError } from '@mermaid-js/core/limits';
 import type { RenderContext } from '@mermaid-js/core';
 import type { Model, Node, Domain, Edge } from './model.js';
-interface Point {
-  x: number;
-  y: number;
-}
-type Circle = Point & { r: number };
-type Placed = Node & Circle;
+import type { Point, Circle, Placed, Caption, Enclosure, Route, Layout } from './layout-types.js';
 type Measured = Node & { r: number };
-type Caption = Point & { text: string; width: number };
-interface Enclosure {
-  domain: Domain;
-  circle?: Circle;
-  caption: Caption;
-}
-interface Route {
-  edge: Edge;
-  points: Point[];
-  caption?: Caption;
-}
 const clearance = 20;
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const clockwise = (degrees: number) => (degrees * Math.PI) / 180;
@@ -162,13 +146,6 @@ function collides(c: Caption, disks: Circle[], captions: Caption[]) {
   );
 }
 
-export interface Layout {
-  placed: Placed[];
-  guides: number[];
-  domains: Enclosure[];
-  routes: Route[];
-  bounds: { x: number; y: number; width: number; height: number };
-}
 function placeDomain(
   d: Domain,
   placed: Placed[],
@@ -228,6 +205,75 @@ function placeDomain(
   }
   return { domain: d, circle, caption };
 }
+interface RoutingContext {
+  placed: Placed[];
+  captions: Caption[];
+  charge: (amount: number) => void;
+  ctx: RenderContext;
+}
+function routeAroundNodes(
+  edge: Edge,
+  a: Placed,
+  b: Placed,
+  index: number,
+  lane: number,
+  { placed, charge, ctx }: RoutingContext
+): Point[] {
+  const points = route(edge, a, b, a === b ? index : lane);
+  const blocked = (path: Point[]) => {
+    charge(placed.length);
+    return placed.some(
+      (n) => n !== a && n !== b && path.slice(1).some((end, i) => segmentHits(path[i], end, n))
+    );
+  };
+  if (blocked(points)) {
+    // Bend away from intervening nodes. Keep parallel edges in separate lanes.
+
+    for (const delta of [1, -1, 2, -2, 4, -4, 8, -8]) {
+      const candidate = route(edge, a, b, a === b ? index + Math.abs(delta) : lane + delta * 0.75);
+      if (!blocked(candidate)) {
+        return candidate;
+      }
+    }
+    ctx.warn({
+      code: 'RADIAL_EDGE_OVERLAP',
+      message: 'No clear route for ' + edge.from + ' to ' + edge.to + '.',
+    });
+  }
+  return points;
+}
+function edgeCaption(
+  edge: Edge,
+  a: Placed,
+  b: Placed,
+  points: Point[],
+  w: number,
+  { placed, captions, charge, ctx }: RoutingContext
+): Caption {
+  const mid = a === b ? { x: a.x, y: points[1].y } : points[1];
+
+  const candidates = [-12, 13, 0, -30, 31, -48, 49].flatMap((dy) =>
+    [0, -w / 2 - 5, w / 2 + 5, -w - 15, w + 15].map((dx) => ({
+      x: mid.x + dx,
+      y: mid.y + dy,
+      text: edge.label,
+      width: w,
+    }))
+  );
+  const free = candidates.find((c) => {
+    charge(placed.length + captions.length);
+    return (
+      !collides(c, placed, captions) &&
+      !points.slice(1).some((end, i) => crossesLabel(points[i], end, c))
+    );
+  });
+  if (!free)
+    ctx.warn({
+      code: 'RADIAL_LABEL_OVERLAP',
+      message: 'Crowded edge label: ' + edge.label,
+    });
+  return free ?? candidates[0];
+}
 export function layout(model: Model, ctx: RenderContext): Layout {
   const font = { family: ctx.theme.value('fontFamily'), size: 14, weight: 400 };
   const width = (text: string) => ctx.measurer.width(text, font, 0);
@@ -266,6 +312,7 @@ export function layout(model: Model, ctx: RenderContext): Layout {
       );
   }
 
+  const routing = { placed, captions, charge, ctx };
   for (const edge of model.edges) {
     const a = byId.get(edge.from)!,
       b = byId.get(edge.to)!;
@@ -274,64 +321,17 @@ export function layout(model: Model, ctx: RenderContext): Layout {
     lanes.set(key, index + 1);
     const lane =
       index === 0 ? 0 : Math.ceil(index / 2) * (index % 2 ? 1 : -1) * (a.id > b.id ? -1 : 1);
-    let points = route(edge, a, b, a === b ? index : lane);
-    const blocked = (path: Point[]) => {
-      charge(placed.length);
-      return placed.some(
-        (n) => n !== a && n !== b && path.slice(1).some((end, i) => segmentHits(path[i], end, n))
-      );
-    };
-    if (blocked(points)) {
-      // Bend away from intervening nodes. Keep parallel edges in separate lanes.
-      let found = false;
-      for (const delta of [1, -1, 2, -2, 4, -4, 8, -8]) {
-        const candidate = route(
-          edge,
-          a,
-          b,
-          a === b ? index + Math.abs(delta) : lane + delta * 0.75
-        );
-        if (!blocked(candidate)) {
-          points = candidate;
-          found = true;
-          break;
-        }
-      }
-      if (!found)
-        ctx.warn({
-          code: 'RADIAL_EDGE_OVERLAP',
-          message: 'No clear route for ' + edge.from + ' to ' + edge.to + '.',
-        });
-    }
+    const points = routeAroundNodes(edge, a, b, index, lane, routing);
     boxes.push(...points.map((p) => ({ ...p, r: 5 })));
     const item: Route = { edge, points };
     routes.push(item);
     if (!edge.label) continue;
-    const mid = a === b ? { x: a.x, y: points[1].y } : points[1];
-    const w = width(edge.label);
-    const candidates = [-12, 13, 0, -30, 31, -48, 49].flatMap((dy) =>
-      [0, -w / 2 - 5, w / 2 + 5, -w - 15, w + 15].map((dx) => ({
-        x: mid.x + dx,
-        y: mid.y + dy,
-        text: edge.label,
-        width: w,
-      }))
-    );
-    const free = candidates.find((c) => {
-      charge(placed.length + captions.length);
-      return (
-        !collides(c, placed, captions) &&
-        !points.slice(1).some((end, i) => crossesLabel(points[i], end, c))
-      );
-    });
-    if (!free)
-      ctx.warn({
-        code: 'RADIAL_LABEL_OVERLAP',
-        message: 'Crowded edge label: ' + edge.label,
-      });
-    item.caption = free ?? candidates[0];
+    item.caption = edgeCaption(edge, a, b, points, width(edge.label), routing);
     captions.push(item.caption);
   }
+  return { placed, guides, domains, routes, bounds: drawingBounds(boxes, domains, captions) };
+}
+function drawingBounds(boxes: Circle[], domains: Enclosure[], captions: Caption[]) {
   let bottom = boxes.reduce((v, b) => Math.max(v, b.y + b.r), 0);
   for (const c of captions) bottom = Math.max(bottom, c.y + 9);
   for (const d of domains)
@@ -355,15 +355,9 @@ export function layout(model: Model, ctx: RenderContext): Layout {
     bottom = Math.max(bottom, c.y + 9);
   }
   return {
-    placed,
-    guides,
-    domains,
-    routes,
-    bounds: {
-      x: left - 12,
-      y: top - 12,
-      width: right - left + 24,
-      height: bottom - top + 24,
-    },
+    x: left - 12,
+    y: top - 12,
+    width: right - left + 24,
+    height: bottom - top + 24,
   };
 }

@@ -1,7 +1,8 @@
 import type { DiagramPlugin } from '@mermaid-js/core';
 import { diagramStart, preprocess } from '@mermaid-js/core/preprocess';
 import type { Model } from './model.js';
-import { layout, type Layout } from './layout.js';
+import { layout } from './layout.js';
+import type { Layout } from './layout-types.js';
 import { parseRadial } from './parser.js';
 import { render } from './render.js';
 
