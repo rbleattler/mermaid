@@ -741,10 +741,10 @@ importers:
       '@mermaid-js/shared':
         specifier: workspace:*
         version: link:../shared
-    devDependencies:
       mermaid:
         specifier: workspace:*
         version: link:../mermaid
+    devDependencies:
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
